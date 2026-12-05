@@ -1,11 +1,12 @@
 import type {NextConfig} from 'next';
+import path from 'node:path';
 
 const nextConfig: NextConfig = {
   output: "standalone",
   serverExternalPackages: ['@google/genai'],
-  /* config options here */
-  typescript: {
-    ignoreBuildErrors: true,
+  // 親ディレクトリの lockfile を拾ってプロジェクトルートを誤検出するのを防ぐ
+  turbopack: {
+    root: path.resolve(process.cwd()),
   },
   images: {
     remotePatterns: [

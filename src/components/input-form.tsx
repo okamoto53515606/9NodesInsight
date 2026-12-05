@@ -1,6 +1,7 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -24,6 +25,7 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { TurnstileWidget } from '@/components/turnstile-widget';
 import { Logo } from './icons';
 import { Loader2 } from 'lucide-react';
 
@@ -77,10 +79,19 @@ const formFields: {
 export function InputForm({
   onSubmit,
   initialData,
+  turnstileResetKey = 0,
 }: {
-  onSubmit: (data: GeneratePhilosophicalProfileInput) => void;
+  onSubmit: (
+    data: GeneratePhilosophicalProfileInput,
+    turnstileToken: string | null
+  ) => void;
   initialData?: GeneratePhilosophicalProfileInput | null;
+  turnstileResetKey?: number;
 }) {
+  const turnstileSiteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileError, setTurnstileError] = useState<string | null>(null);
+
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -100,13 +111,21 @@ export function InputForm({
   const { isSubmitting } = form.formState;
 
   function handleFormSubmit(values: FormValues) {
+    // トークンは 1 回の送信で消費されるため、未取得のまま送らないようにする
+    if (turnstileSiteKey && !turnstileToken) {
+      setTurnstileError(
+        'ボット判定の完了を待ってから、もう一度「分析を開始」を押してください。'
+      );
+      return;
+    }
+
     const inputForAI: GeneratePhilosophicalProfileInput = {
       favoriteSongs: [values.song1, values.song2, values.song3],
       favoriteBooks: [values.book1, values.book2, values.book3],
       favoriteWords: [values.word1, values.word2, values.word3],
       messageToAI: values.messageToAI,
     };
-    onSubmit(inputForAI);
+    onSubmit(inputForAI, turnstileToken);
   }
 
   return (
@@ -180,7 +199,29 @@ export function InputForm({
                 )}
               />
             </CardContent>
-            <CardFooter>
+            <CardFooter className="flex flex-col gap-3">
+              {turnstileSiteKey && (
+                <div className="w-full space-y-1">
+                  <TurnstileWidget
+                    siteKey={turnstileSiteKey}
+                    onToken={setTurnstileToken}
+                    onError={setTurnstileError}
+                    resetKey={turnstileResetKey}
+                    className="flex justify-center"
+                  />
+                  {turnstileError ? (
+                    <p className="text-center text-sm text-destructive">
+                      {turnstileError}
+                    </p>
+                  ) : (
+                    !turnstileToken && (
+                      <p className="text-center text-xs text-muted-foreground">
+                        ボット判定を確認しています…
+                      </p>
+                    )
+                  )}
+                </div>
+              )}
               <Button
                 type="submit"
                 className="w-full"

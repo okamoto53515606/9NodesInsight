@@ -18,13 +18,18 @@ export default function Home() {
     setFormData,
   ] = useState<GeneratePhilosophicalProfileInput | null>(null);
   const [result, setResult] = useState<GeneratePhilosophicalProfileOutput | null>(null);
+  // 1回の生成で Turnstile トークンは消費されるため、完了ごとにウィジェットをリセットする
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const { toast } = useToast();
 
-  const handleStart = async (data: GeneratePhilosophicalProfileInput) => {
+  const handleStart = async (
+    data: GeneratePhilosophicalProfileInput,
+    turnstileToken: string | null
+  ) => {
     setFormData(data);
     setStep('loading');
 
-    const response = await getPhilosophicalProfile(data);
+    const response = await getPhilosophicalProfile(data, turnstileToken);
 
     if (response.success && response.data) {
       setResult(response.data);
@@ -38,6 +43,7 @@ export default function Home() {
         duration: Infinity,
       });
     }
+    setTurnstileResetKey((key) => key + 1);
   };
 
   const handleReset = () => {
@@ -56,7 +62,13 @@ export default function Home() {
         ) : null;
       case 'form':
       default:
-        return <InputForm onSubmit={handleStart} initialData={formData} />;
+        return (
+          <InputForm
+            onSubmit={handleStart}
+            initialData={formData}
+            turnstileResetKey={turnstileResetKey}
+          />
+        );
     }
   };
 

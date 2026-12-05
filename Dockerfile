@@ -13,8 +13,10 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-# NEXT_PUBLIC_* 系はビルド時に埋め込まれる（現状不要だが将来用にプレースホルダー）
-ARG NEXT_PUBLIC_GOOGLE_GENAI_API_KEY
+# NEXT_PUBLIC_* 系は next build 時に JS へ埋め込まれるため、ビルド時に受け取る
+# （Cloud Run の実行時環境変数では反映されない）
+ARG NEXT_PUBLIC_TURNSTILE_SITE_KEY=""
+ENV NEXT_PUBLIC_TURNSTILE_SITE_KEY=${NEXT_PUBLIC_TURNSTILE_SITE_KEY}
 
 RUN npm run build
 

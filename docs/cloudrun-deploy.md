@@ -41,8 +41,13 @@ gcloud builds submit \
   --config=cloudbuild.yaml \
   --project=okamo1-153103 \
   --region=asia-northeast1 \
-  --substitutions=_IMAGE_TAG=asia-northeast1-docker.pkg.dev/okamo1-153103/ninenodes-images/ninenodes-insight:v1
+  --substitutions=_IMAGE_TAG=asia-northeast1-docker.pkg.dev/okamo1-153103/ninenodes-images/ninenodes-insight:v1,_NEXT_PUBLIC_TURNSTILE_SITE_KEY=YOUR_SITE_KEY
 ```
+
+> **ボット対策（Cloudflare Turnstile）**: `NEXT_PUBLIC_TURNSTILE_SITE_KEY`
+> （Site Key）は `next build` 時に JS へ埋め込まれるため、**ビルド時の
+> `--build-arg` として渡す**（Cloud Run の実行時環境変数では反映されない）。
+> 手順の詳細は [`turnstile.md`](./turnstile.md) を参照。
 
 ## 4. Cloud Run へデプロイ
 
@@ -59,7 +64,7 @@ gcloud run deploy ninenodes-insight \
   --max-instances=1 \
   --min-instances=0 \
   --timeout=300 \
-  --set-env-vars="GOOGLE_GENAI_API_KEY=YOUR_API_KEY"
+  --set-env-vars="GOOGLE_GENAI_API_KEY=YOUR_API_KEY,TURNSTILE_SECRET_KEY=YOUR_SECRET_KEY"
 ```
 
 > **重要**: `--min-instances=0` により、アクセスがないときはインスタンスが完全にゼロになり、
@@ -83,7 +88,7 @@ gcloud builds submit \
   --config=cloudbuild.yaml \
   --project=okamo1-153103 \
   --region=asia-northeast1 \
-  --substitutions=_IMAGE_TAG=asia-northeast1-docker.pkg.dev/okamo1-153103/ninenodes-images/ninenodes-insight:v2
+  --substitutions=_IMAGE_TAG=asia-northeast1-docker.pkg.dev/okamo1-153103/ninenodes-images/ninenodes-insight:v2,_NEXT_PUBLIC_TURNSTILE_SITE_KEY=YOUR_SITE_KEY
 
 # 2. 新しいイメージでデプロイ（環境変数は前回の設定が保持されるため --set-env-vars 不要）
 gcloud run deploy ninenodes-insight \
@@ -92,13 +97,16 @@ gcloud run deploy ninenodes-insight \
   --project=okamo1-153103
 ```
 
+> Turnstile のシークレットキーだけを追加・変更する場合は
+> `--update-env-vars=TURNSTILE_SECRET_KEY=...` を使えば、他の環境変数を保ったまま更新できる。
+
 ## 構成ファイル
 
 | ファイル | 説明 |
 |---------|------|
 | `Dockerfile` | マルチステージビルド（deps → builder → runner） |
 | `.dockerignore` | Dockerビルドの除外ファイル |
-| `cloudbuild.yaml` | Cloud Build設定 |
+| `cloudbuild.yaml` | Cloud Build設定（Turnstile のサイトキーを `--build-arg` で渡す） |
 | `next.config.ts` | `output: 'standalone'`（既存） |
 
 ## Firebase App Hosting → Cloud Run 移行のポイント

@@ -1,5 +1,6 @@
 'use client';
 
+import type { GeneratePhilosophicalProfileOutput } from '@/ai/schemas';
 import { Button } from '@/components/ui/button';
 import {
   Card,

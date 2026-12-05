@@ -4,10 +4,18 @@ steps:
       - 'build'
       # ベースイメージの最新パッチ（node:24-slim など）を確実に取り込む
       - '--pull'
+      # Turnstile のサイトキーは next build 時に JS へ埋め込まれるため
+      # 実行時ではなくビルド時に渡す
+      - '--build-arg'
+      - 'NEXT_PUBLIC_TURNSTILE_SITE_KEY=${_NEXT_PUBLIC_TURNSTILE_SITE_KEY}'
       - '-t'
       - '${_IMAGE_TAG}'
       - '.'
 images:
   - '${_IMAGE_TAG}'
+substitutions:
+  # 未指定でもビルドできるように既定値を持たせる
+  # （空の場合ウィジェットは描画されず、サーバー側検証もシークレットキー未設定ならスキップ）
+  _NEXT_PUBLIC_TURNSTILE_SITE_KEY: ''
 options:
   logging: CLOUD_LOGGING_ONLY

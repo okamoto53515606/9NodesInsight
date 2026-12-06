@@ -134,3 +134,47 @@ export const DISCLAIMERS = `※生成されたプロフィールはAIによる�
 ※API利用コストの制限等により、予告なくサービスを停止する場合があります。
 ※本サービスは完全自己責任においてご利用ください。
 `;
+
+// ── プロンプトの組み立て ──────────────────────────────────────
+
+/** プロフィール生成プロンプトに差し込む入力値。 */
+export interface ProfilePromptValues {
+  favoriteSongs: string[];
+  favoriteBooks: string[];
+  favoriteWords: string[];
+  messageToAI: string;
+}
+
+/** 検索結果が取得できなかったときに差し込む文言。 */
+export const SEARCH_CONTEXT_EMPTY =
+  '（ウェブ検索による追加情報は取得できませんでした）';
+
+/** ローディング画面で検索結果の差し込み位置を示す文言（送信前なので中身は無い）。 */
+export const SEARCH_CONTEXT_PLACEHOLDER =
+  '（ウェブ検索で取得した客観情報がここに入ります）';
+
+/**
+ * プロフィール生成プロンプトを組み立てる。
+ *
+ * サーバー（実際の送信内容）とローディング画面（全公開用の表示）で同じ関数を使い、
+ * 表示と送信内容がずれないようにしている。
+ */
+export function buildProfilePrompt(
+  values: ProfilePromptValues,
+  searchContext: string,
+): string {
+  return PHILOSOPHICAL_PROFILE_PROMPT.replace(
+    '{{favoriteSongs}}',
+    values.favoriteSongs.map((value, i) => `${i + 1}. ${value}`).join('\n'),
+  )
+    .replace(
+      '{{favoriteBooks}}',
+      values.favoriteBooks.map((value, i) => `${i + 1}. ${value}`).join('\n'),
+    )
+    .replace(
+      '{{favoriteWords}}',
+      values.favoriteWords.map((value, i) => `${i + 1}. ${value}`).join('\n'),
+    )
+    .replace('{{messageToAI}}', values.messageToAI)
+    .replace('{{searchContext}}', searchContext || SEARCH_CONTEXT_EMPTY);
+}

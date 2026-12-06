@@ -2,27 +2,20 @@
 
 import { useMemo } from 'react';
 import type { GeneratePhilosophicalProfileInput } from '@/ai/schemas';
-import { DISCLAIMERS, PHILOSOPHICAL_PROFILE_PROMPT } from '@/lib/prompt';
+import {
+  buildProfilePrompt,
+  DISCLAIMERS,
+  SEARCH_CONTEXT_PLACEHOLDER,
+} from '@/lib/prompt';
 
 export function LoadingScreen({
   formData,
 }: {
   formData: GeneratePhilosophicalProfileInput;
 }) {
+  // 送信しているプロンプトと同じ組み立て関数を使い、入力を差し込んで表示する
   const fullPrompt = useMemo(() => {
-    return PHILOSOPHICAL_PROFILE_PROMPT.replace(
-      '{{#each favoriteSongs}}{{{this}}}{{#unless @last}}, {{/unless}}{{/each}}',
-      formData.favoriteSongs.join(', ')
-    )
-      .replace(
-        '{{#each favoriteBooks}}{{{this}}}{{#unless @last}}, {{/unless}}{{/each}}',
-        formData.favoriteBooks.join(', ')
-      )
-      .replace(
-        '{{#each favoriteWords}}{{{this}}}{{#unless @last}}, {{/unless}}{{/each}}',
-        formData.favoriteWords.join(', ')
-      )
-      .replace('{{{messageToAI}}}', formData.messageToAI);
+    return buildProfilePrompt(formData, SEARCH_CONTEXT_PLACEHOLDER);
   }, [formData]);
 
   return (

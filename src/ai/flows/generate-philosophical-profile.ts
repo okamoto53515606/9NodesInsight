@@ -19,7 +19,7 @@ import type {
   GeneratePhilosophicalProfileOutput,
 } from '@/ai/schemas';
 import {
-  PHILOSOPHICAL_PROFILE_PROMPT,
+  buildProfilePrompt,
   SEARCH_QUERY_PROMPT,
 } from '@/lib/prompt';
 
@@ -162,33 +162,6 @@ async function generateProfile(
 
   // モデルが誤って "profile:" や "profile: |" プレフィックスを付けた場合に除去
   return text.replace(/^profile:\s*\|?\s*/i, '').trim();
-}
-
-function buildProfilePrompt(
-  input: GeneratePhilosophicalProfileInput,
-  searchContext: string,
-): string {
-  let prompt = PHILOSOPHICAL_PROFILE_PROMPT;
-
-  prompt = prompt.replace(
-    '{{favoriteSongs}}',
-    input.favoriteSongs.map((s, i) => `${i + 1}. ${s}`).join('\n'),
-  );
-  prompt = prompt.replace(
-    '{{favoriteBooks}}',
-    input.favoriteBooks.map((b, i) => `${i + 1}. ${b}`).join('\n'),
-  );
-  prompt = prompt.replace(
-    '{{favoriteWords}}',
-    input.favoriteWords.map((w, i) => `${i + 1}. ${w}`).join('\n'),
-  );
-  prompt = prompt.replace('{{messageToAI}}', input.messageToAI);
-  prompt = prompt.replace(
-    '{{searchContext}}',
-    searchContext || '（ウェブ検索による追加情報は取得できませんでした）',
-  );
-
-  return prompt;
 }
 
 async function generateProfileWithQwen(prompt: string): Promise<string> {

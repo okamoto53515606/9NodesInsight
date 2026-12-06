@@ -2,6 +2,9 @@
  * Google GenAI SDK 初期化（遅延初期化）
  *
  * Genkitを廃止し、@google/genai SDKを直接使用します。
+ *
+ * 生成は既定で Qwen Cloud（`src/ai/qwen.ts`）を使うため、このモジュールは
+ * `AI_PROVIDER=gemini` にしたときのロールバック経路でのみ呼ばれます。
  * - 検索用モデル: gemini-2.5-flash-lite（最安価、Google Search対応）
  * - 生成用モデル: gemini-3.5-flash-lite（メイン生成）
  */

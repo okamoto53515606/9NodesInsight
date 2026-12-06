@@ -47,7 +47,7 @@ export function ResultDisplay({
               <div className="flex items-center gap-2 px-4 py-2 border-b bg-muted/50">
                 <Search className="h-4 w-4 text-muted-foreground" />
                 <span className="text-sm font-medium text-muted-foreground">
-                  Google検索による客観情報
+                  ウェブ検索による客観情報
                 </span>
               </div>
               <div className="max-h-48 overflow-y-auto p-4 text-sm leading-relaxed">

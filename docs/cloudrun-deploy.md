@@ -64,15 +64,14 @@ gcloud run deploy ninenodes-insight \
   --max-instances=1 \
   --min-instances=0 \
   --timeout=300 \
-  --set-env-vars="QWEN_CLOUD_API_KEY=YOUR_QWEN_KEY,AI_PROVIDER=qwen,TURNSTILE_SECRET_KEY=YOUR_SECRET_KEY"
+  --set-env-vars="QWEN_CLOUD_API_KEY=YOUR_QWEN_KEY,TURNSTILE_SECRET_KEY=YOUR_SECRET_KEY"
 ```
 
 > **重要**: `--min-instances=0` により、アクセスがないときはインスタンスが完全にゼロになり、
 > アイドルコストが発生しません。これが Firebase App Hosting との最大の違いです。
 
 > **生成 AI は Qwen Cloud（`qwen4-35b-a3b`）**です。設計は [`qwen.md`](./qwen.md) を参照。
-> `AI_PROVIDER=gemini` に切り替えると Gemini 経路に戻ります（`GOOGLE_GENAI_API_KEY` が必要）。
-> **ロールバック用に 2 つのキーを同時に置いておく**ことを推奨します。
+> 実行時に必要な環境変数は `QWEN_CLOUD_API_KEY` と `TURNSTILE_SECRET_KEY` の 2 つだけです。
 
 ## 5. デプロイ確認
 
@@ -106,23 +105,22 @@ gcloud run deploy ninenodes-insight \
 
 ## 7. ロールバック
 
-切り戻しには 3 段階あり、上のほうが速い。
+切り戻しには 2 段階あり、上のほうが速い。
 
 ```bash
-# (1) 環境変数だけ戻す（数十秒。再ビルド不要。イメージは同じ）
-gcloud run services update ninenodes-insight \
-  --region=asia-northeast1 --project=okamo1-153103 \
-  --update-env-vars=AI_PROVIDER=gemini
-
-# (2) 直前のリビジョンへトラフィックを戻す
+# (1) 直前のリビジョンへトラフィックを戻す（数十秒）
 gcloud run revisions list --service=ninenodes-insight --region=asia-northeast1
 gcloud run services update-traffic ninenodes-insight \
   --region=asia-northeast1 --project=okamo1-153103 \
   --to-revisions=ninenodes-insight-00008-pm2=100
 
-# (3) ソースを戻す（タグ rollback-before-qwen が Qwen 移行前の地点）
+# (2) ソースを戻す（タグ rollback-before-qwen が Qwen 移行前の地点）
 git checkout rollback-before-qwen -- .
 ```
+
+リビジョン `00008-pm2` は Gemini 版の最後のリビジョン。ただし Cloud Run の環境変数から
+`GOOGLE_GENAI_API_KEY` を削除済みのため、このリビジョンに戻しても生成は動かない。
+Gemini 版まで完全に戻す場合は、キーを再設定してから `--set-env-vars` に含めること。
 
 ## 構成ファイル
 

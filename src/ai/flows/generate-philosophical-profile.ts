@@ -7,14 +7,11 @@
  * 'use server' ファイルでは async 関数のみ export 可能。
  * スキーマ定義は @/ai/schemas に分離しています。
  *
- * 二段階生成:
- * 1. ウェブ検索 → 客観的情報を収集（Qwen: 3 並列 / Gemini: Google Search）
+ * 二段階生成（いずれも Qwen Cloud）:
+ * 1. ウェブ検索 → 客観的情報を収集（曲・本・言葉の 3 並列）
  * 2. 検索結果を踏まえてプロフィール生成
- *
- * プロバイダは `AI_PROVIDER` で切り替える（既定 `qwen`、`gemini` でロールバック）。
  */
 
-import { genai, GENERATE_MODEL, SEARCH_MODEL } from '@/ai/genai';
 import { generateWithQwen, searchWithQwen } from '@/ai/qwen';
 import type { QwenSearchResult } from '@/ai/qwen';
 import type {
@@ -25,13 +22,6 @@ import {
   PHILOSOPHICAL_PROFILE_PROMPT,
   SEARCH_QUERY_PROMPT,
 } from '@/lib/prompt';
-
-type Provider = 'qwen' | 'gemini';
-
-/** `AI_PROVIDER=gemini` のときだけ Gemini。未設定・想定外の値は Qwen。 */
-function activeProvider(): Provider {
-  return process.env.AI_PROVIDER === 'gemini' ? 'gemini' : 'qwen';
-}
 
 // ── メイン関数（Server Action として export） ──────────────────
 
@@ -56,10 +46,7 @@ function buildSearchPrompt(items: string[]): string {
 async function searchWeb(
   input: GeneratePhilosophicalProfileInput,
 ): Promise<string> {
-  if (activeProvider() === 'qwen') {
-    return searchWithQwenProvider(input);
-  }
-  return searchWithGemini(input);
+  return searchWithQwenProvider(input);
 }
 
 /**
@@ -68,8 +55,7 @@ async function searchWeb(
  * 9 項目を 1 リクエストにまとめると精度が落ちて遅い（実測 67 秒）。
  * 曲・本・言葉の 3 グループに分けて並列実行する。
  *
- * 検索自体が返らない・逆質問が返るケースに備えて、
- * ①拒否を検知して 1 回だけ再試行 → ②それでもダメなら Google Search で代替する。
+ * 検索自体が返らない・逆質問が返るケースに備えて、拒否を検知したら 1 回だけ再試行する。
  */
 async function searchWithQwenProvider(
   input: GeneratePhilosophicalProfileInput,
@@ -107,13 +93,13 @@ async function searchWithQwenProvider(
         }
 
         console.warn(
-          `[searchWeb] group ${index} still unusable, falling back to Google Search`,
+          `[searchWeb] group ${index} still unusable, dropping this group`,
         );
       } catch (error) {
         console.error(`[searchWeb] group ${index} failed:`, error);
       }
 
-      return searchGroupWithGemini(items, index);
+      return '';
     }),
   );
 
@@ -165,45 +151,6 @@ function isUnusableSearchResult(text: string): boolean {
   return false;
 }
 
-async function searchGroupWithGemini(
-  items: string[],
-  index: number,
-): Promise<string> {
-  try {
-    const ai = genai();
-    const response = await ai.models.generateContent({
-      model: SEARCH_MODEL,
-      contents: buildSearchPrompt(items),
-      config: {
-        tools: [{ googleSearch: {} }],
-      },
-    });
-
-    const text = response.text ?? '';
-    console.log(
-      `[searchWeb] group ${index} Google Search fallback: ${text.length} chars`,
-    );
-    return text;
-  } catch (error) {
-    console.error(`[searchWeb] group ${index} Google Search fallback failed:`, error);
-    return '';
-  }
-}
-
-async function searchWithGemini(
-  input: GeneratePhilosophicalProfileInput,
-): Promise<string> {
-  console.log('[searchWeb] Starting Google Search with model:', SEARCH_MODEL);
-  return searchGroupWithGemini(
-    [
-      ...input.favoriteSongs.map((s) => `曲「${s}」`),
-      ...input.favoriteBooks.map((b) => `本「${b}」`),
-      ...input.favoriteWords.map((w) => `言葉「${w}」`),
-    ],
-    0,
-  );
-}
-
 // ── Step 2: プロフィール生成 ──────────────────────────────────
 
 async function generateProfile(
@@ -211,11 +158,7 @@ async function generateProfile(
   searchContext: string,
 ): Promise<string> {
   const prompt = buildProfilePrompt(input, searchContext);
-
-  const text =
-    activeProvider() === 'qwen'
-      ? await generateProfileWithQwen(prompt)
-      : await generateProfileWithGemini(prompt);
+  const text = await generateProfileWithQwen(prompt);
 
   // モデルが誤って "profile:" や "profile: |" プレフィックスを付けた場合に除去
   return text.replace(/^profile:\s*\|?\s*/i, '').trim();
@@ -259,27 +202,4 @@ async function generateProfileWithQwen(prompt: string): Promise<string> {
     `[generateProfile] Qwen generation completed, length: ${result.text.length} (${result.elapsedMs}ms)`,
   );
   return result.text;
-}
-
-async function generateProfileWithGemini(prompt: string): Promise<string> {
-  const ai = genai();
-  console.log(
-    '[generateProfile] Starting generation with Gemini:',
-    GENERATE_MODEL,
-  );
-
-  const response = await ai.models.generateContent({
-    model: GENERATE_MODEL,
-    contents: prompt,
-    config: {
-      responseMimeType: 'text/plain',
-    },
-  });
-
-  const text = response.text ?? '';
-  console.log(
-    '[generateProfile] Gemini generation completed, length:',
-    text.length,
-  );
-  return text;
 }

@@ -13,7 +13,7 @@
 | プロトコル | OpenAI 互換。生成は `/chat/completions`、**検索は `/responses`（Responses API）**。`@google/genai` は使えない |
 | 認証 | `QWEN_CLOUD_API_KEY`（`sk-ws-` で始まる従量課金キー）。**キーのリージョンと Base URL は一致必須** |
 | 課金 | 従量課金・後払い。ウェブ検索は 1 回ごとに検索ツール費用（Singapore は $10 / 1,000 回） |
-| 環境変数での切替 | `AI_PROVIDER`（`qwen` 既定 / `gemini`）、`QWEN_MODEL` で上書き可 |
+| 環境変数での切替 | `QWEN_MODEL`、`QWEN_BASE_URL` で上書き可 |
 
 東京リージョンのエンドポイント（`ap-northeast-1`）にシンガポールのキーを送ると **401**
 になることを確認済み。リージョンを移す場合は、そのリージョンでキーを作り直すこと。
@@ -71,18 +71,18 @@ Responses API の `web_search` では日本語ソースが使われ、固有名�
 代わりに以下を守っている。
 
 - 先頭に付きがちな `profile:` / `profile: |` プレフィックスを除去
-- 検索が 0 回だったグループ、拒否（「検索機能が利用できません」）や逆質問で返ってきた
-  グループは、1 回だけ再試行し、それでもダメなら **Google Search（Gemini）で代替**する
+- 拒否（「検索機能が利用できません」）や逆質問で返ってきたグループは 1 回だけ再試行し、
+  それでもダメならそのグループを捨てる（検索結果なしで生成を続行）
 - 検索自体が失敗しても生成は続行する（プロンプト側で「取得できませんでした」と明示）
 
 ## 前提が変わったときの要注意事項
 
 | 前提 | 崩れた場合に設計がどう変わるか |
 |---|---|
-| 既定プロバイダは Qwen | Gemini に戻すなら `AI_PROVIDER=gemini`。ただし Cloud Run に `GOOGLE_GENAI_API_KEY` が残っている必要がある |
-| Cloud Run に `GOOGLE_GENAI_API_KEY` と `QWEN_CLOUD_API_KEY` の両方を置く | 片方を消すとロールバック先が無くなる。`--set-env-vars` は環境変数を全置換するため、追加時は `--update-env-vars` を使う |
+| 既定プロバイダは Qwen のみ | Gemini 経路は廃止済み。戻すなら実行コード・環境変数・SDK 依存の再追加が必要 |
+| Cloud Run の環境変数は `QWEN_CLOUD_API_KEY` と `TURNSTILE_SECRET_KEY` の2つ | キーを入れ替えるときは `--update-env-vars` を使う（`--set-env-vars` は全置換） |
 | 検索は 3 並列 × `max_tool_calls: 3`（1 リクエストあたり最大 9 検索） | 検索回数を増やすと精度は上がるが、1 検索ごとに課金され、時間も伸びる。1 リクエスト 9 検索で約 $0.09 |
 | 検索は Responses API（`/responses`） | Chat Completions の `enable_search` に戻すと検索結果が本文に反映されず、中国語サイトを根拠にした誤答が戻る |
 | `qwen4-35b-a3b` を使う | より大きいモデル（`qwen4-max` 等）へ替えると混入語は減る見込みだが、単価が上がる。`QWEN_MODEL` で切替可 |
 | thinking を切って使う | 有効にすると 1 回 44 秒・推論 8,500 トークン。Cloud Run のタイムアウト 300 秒では 2 段階で足りなくなる可能性がある |
-| ウェブ検索は Qwen 側の検索基盤 | Google 検索ではないため、日本語の作品・歌詞のカバレッジは Gemini + Google Search より劣る場面がある。検索が失敗・拒否されたグループは Google Search で自動代替する |
+| ウェブ検索は Qwen 側の検索基盤 | Google 検索ではないため、日本語の作品・歌詞のカバレッジが足りない場面がある。代替経路は無いので、品質が問題になったらモデル（`QWEN_MODEL`）を上げる |

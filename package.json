@@ -1,6 +1,6 @@
 {
   "name": "nextn",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "private": true,
   "engines": {
     "node": ">=24.22.3 <25"
@@ -22,7 +22,7 @@
     "clsx": "^2.1.1",
     "dotenv": "^16.5.0",
     "lucide-react": "^0.475.0",
-    "next": "^16.5.0",
+    "next": "^16.5.3",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-hook-form": "^7.54.2",
